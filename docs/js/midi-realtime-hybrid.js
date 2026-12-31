@@ -6,7 +6,9 @@
  *    - Background pre-render for neighbor keys (-3 to +3 semitones)
  * 2. Tempo:
  *    - Debounces rapid BPM changes while keeping current audio playing smoothly
- *    - Mathematically syncs playback position on completion: newTime = oldTime * (newDuration / oldDuration)
+ *    - Mathematically syncs playback position using exact tempoRate ratio:
+ *      newTime = oldTime * (oldTempoRate / newTempoRate)
+ *      (avoids skew from fixed reverb tail appended by FluidSynth worker)
  */
 (function () {
   "use strict";
@@ -25,7 +27,6 @@
   var tempoTimer = null;
   var tempoPollTimer = null;
   var tempoPending = false;
-  var tempoBaseDur = 0;
   var tempoBaseRate = 0;
   var latestTempoBpm = null;
   var tempoSeq = 0;
@@ -69,7 +70,6 @@
         if (tempoTimer) { clearTimeout(tempoTimer); tempoTimer = null; }
         if (tempoPollTimer) { clearInterval(tempoPollTimer); tempoPollTimer = null; }
         tempoPending = false;
-        tempoBaseDur = 0;
         tempoBaseRate = 0;
         latestTargetTranspose = null;
         swapSeq += 1;
@@ -90,7 +90,6 @@
         }
 
         if (!tempoPending) {
-          tempoBaseDur = MidiEngine.getDuration();
           tempoBaseRate = MidiEngine.getTempoRate();
           tempoPending = true;
         }
@@ -109,7 +108,6 @@
           tempoTimer = null;
           if (myTempoSeq !== tempoSeq) return;
 
-          var oldDur = tempoBaseDur;
           var oldRate = tempoBaseRate;
 
           originalSetTempoBpm.call(self, latestTempoBpm, { skipApply: false });
@@ -125,16 +123,13 @@
               clearInterval(tempoPollTimer);
               tempoPollTimer = null;
               tempoPending = false;
-              tempoBaseDur = 0;
               tempoBaseRate = 0;
 
               if (myTempoSeq !== tempoSeq) return;
 
               var newDur = MidiEngine.getDuration();
               var newRate = MidiEngine.getTempoRate();
-              var ratio = (oldDur > 0 && newDur > 0)
-                ? (newDur / oldDur)
-                : ((oldRate > 0 && newRate > 0) ? (oldRate / newRate) : 1);
+              var ratio = (oldRate > 0 && newRate > 0) ? (oldRate / newRate) : 1;
 
               if (Math.abs(ratio - 1) > 0.002 && newDur > 0) {
                 var curTime = MidiEngine.getTime();

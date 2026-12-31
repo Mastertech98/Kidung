@@ -31,6 +31,7 @@ jobs:
         run: |
           mkdir -p _android_build/www
           cp -r docs/. _android_build/www/
+          rm -f _android_build/www/sw.js _android_build/www/sw.min.js
           mkdir -p _android_build/www/js/vendor
           curl -fsSL "https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/externals/libfluidsynth-2.4.6.js" -o _android_build/www/js/vendor/libfluidsynth-2.4.6.js
           curl -fsSL "https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/dist/js-synthesizer.min.js" -o _android_build/www/js/vendor/js-synthesizer.min.js
@@ -46,7 +47,7 @@ jobs:
           '
 
           # Fix 2: Replace pdfjs-dist v6 (ES2022+ ESM) with pdfjs-dist@3.11.174 legacy UMD
-          # which is 100% compatible with Android 10 WebView (Chrome 74-83)
+          # and patch both gysEnsurePdfjsWorkerSrc + gysLoadPdfjs + disable Service Worker in offline APK
           mkdir -p _android_build/www/vendor/pdfjs-legacy
           curl -fsSL "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js" -o _android_build/www/vendor/pdfjs-legacy/pdf.min.js
           curl -fsSL "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.worker.min.js" -o _android_build/www/vendor/pdfjs-legacy/pdf.worker.min.js
@@ -54,7 +55,6 @@ jobs:
           node -e '
             const fs = require("fs");
 
-            // Patch app.bundle.min.js to use window.pdfjsLib (legacy UMD) and local worker
             const appBundle = "_android_build/www/js/app.bundle.min.js";
             let ab = fs.readFileSync(appBundle, "utf8");
             ab = ab.replace(
@@ -62,22 +62,27 @@ jobs:
               "PDFJS_WORKER_SRC=new URL(\"./vendor/pdfjs-legacy/pdf.worker.min.js\",document.baseURI).href"
             );
             ab = ab.replace(
+              /if\(t\?\.version!==PDFJS_VERSION\|\|typeof t\.getDocument!="function"\)return!1;/,
+              "if(!t||typeof t.getDocument!=\"function\")return!1;"
+            );
+            ab = ab.replace(
               /if\(e\.version!==PDFJS_VERSION\|\|!gysEnsurePdfjsWorkerSrc\(e\)\)/,
               "if(!gysEnsurePdfjsWorkerSrc(e))"
             );
             ab = ab.replace(
               /function gysLoadPdfjs\(\)\{return _gysPdfjsLoadPromise\|\|\(_gysPdfjsLoadPromise=import\(PDFJS_MODULE_URL\)/,
-              "function gysLoadPdfjs(){if(globalThis.pdfjsLib){gysEnsurePdfjsWorkerSrc(globalThis.pdfjsLib);return Promise.resolve(globalThis.pdfjsLib);}return _gysPdfjsLoadPromise||(_gysPdfjsLoadPromise=import(PDFJS_MODULE_URL)"
+              "function gysLoadPdfjs(){var lib=globalThis.pdfjsLib||globalThis[\"pdfjs-dist/build/pdf\"];if(lib){globalThis.pdfjsLib=lib;gysEnsurePdfjsWorkerSrc(lib);return Promise.resolve(lib);}return _gysPdfjsLoadPromise||(_gysPdfjsLoadPromise=import(PDFJS_MODULE_URL)"
             );
             fs.writeFileSync(appBundle, ab, "utf8");
 
-            // Load legacy UMD pdf.min.js synchronously in index.html before app scripts
+            // Unregister any old Service Worker from previous APK installs and load legacy PDF.js synchronously
+            const swKill = "<script>(function(){if(\"serviceWorker\"in navigator){try{navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});});}catch(e){}try{navigator.serviceWorker.register=function(){return Promise.resolve({scope:\"/\"});};}catch(e){}}if(window.caches&&caches.keys){try{caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}catch(e){}}})();</script>";
+            const pdfInit = "<script src=\"./vendor/pdfjs-legacy/pdf.min.js\"></script>\n    <script>window.pdfjsLib=window.pdfjsLib||window[\"pdfjs-dist/build/pdf\"];</script>";
+
             const idxPath = "_android_build/www/index.html";
             let idx = fs.readFileSync(idxPath, "utf8");
-            idx = idx.replace(
-              "</head>",
-              "    <script src=\"./vendor/pdfjs-legacy/pdf.min.js\"></script>\n  </head>"
-            );
+            idx = idx.replace("<head>", "<head>\n    " + swKill);
+            idx = idx.replace("</head>", "    " + pdfInit + "\n  </head>");
             fs.writeFileSync(idxPath, idx, "utf8");
           '
 
@@ -99,7 +104,7 @@ jobs:
           npx cap add android
           sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 24/' android/variables.gradle
 
-          # Apply custom hymnal book app icon across Android mipmap densities
+          # Replace Capacitor default launcher icons AND splash screens with custom hymnal book icon
           ICON_SRC="www/assets/logo/app-icon.png"
           if [ -f "$ICON_SRC" ]; then
             sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
@@ -112,6 +117,11 @@ jobs:
               convert "$ICON_SRC" -resize "${sz}x${sz}" "$dir/ic_launcher.png"
               convert "$ICON_SRC" -resize "${sz}x${sz}" "$dir/ic_launcher_round.png"
               convert "$ICON_SRC" -resize "${fg}x${fg}" "$dir/ic_launcher_foreground.png"
+            done
+
+            find android/app/src/main/res -name "splash.png" | while read -r sp; do
+              dims=$(identify -format "%wx%h" "$sp" 2>/dev/null || echo "1080x1920")
+              convert -size "$dims" xc:"#0f1115" \( "$ICON_SRC" -resize 280x280 \) -gravity center -composite "$sp"
             done
           fi
 

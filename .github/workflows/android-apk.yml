@@ -27,13 +27,15 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Prepare offline web bundle
+      - name: Prepare offline web bundle (Android 10+ WebView compatible)
         run: |
           mkdir -p _android_build/www
           cp -r docs/. _android_build/www/
           mkdir -p _android_build/www/js/vendor
           curl -fsSL "https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/externals/libfluidsynth-2.4.6.js" -o _android_build/www/js/vendor/libfluidsynth-2.4.6.js
           curl -fsSL "https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/dist/js-synthesizer.min.js" -o _android_build/www/js/vendor/js-synthesizer.min.js
+
+          # Fix 1: Make MIDI worker 100% offline
           node -e '
             const fs = require("fs");
             const p = "_android_build/www/js/midi-render-worker.min.js";
@@ -41,6 +43,38 @@ jobs:
             s = s.replace("https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/externals/libfluidsynth-2.4.6.js", "./vendor/libfluidsynth-2.4.6.js");
             s = s.replace("https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/dist/js-synthesizer.min.js", "./vendor/js-synthesizer.min.js");
             fs.writeFileSync(p, s, "utf8");
+          '
+
+          # Fix 2: Rename pdf.mjs & pdf.worker.mjs -> .js (Android 10 WebView rejects .mjs MIME type)
+          # and inject ES polyfills for older Android 10 WebView
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const pdfDir = "_android_build/www/vendor/pdfjs-6.5.438";
+            if (fs.existsSync(path.join(pdfDir, "pdf.mjs"))) {
+              fs.renameSync(path.join(pdfDir, "pdf.mjs"), path.join(pdfDir, "pdf.js"));
+            }
+            if (fs.existsSync(path.join(pdfDir, "pdf.worker.mjs"))) {
+              fs.renameSync(path.join(pdfDir, "pdf.worker.mjs"), path.join(pdfDir, "pdf.worker.js"));
+            }
+            const polyfill = "if(!Promise.withResolvers){Promise.withResolvers=function(){let r,j;const p=new Promise((a,b)=>{r=a;j=b;});return{promise:p,resolve:r,reject:j};};}if(!Array.prototype.at){Array.prototype.at=function(n){n=Math.trunc(n)||0;if(n<0)n+=this.length;if(n<0||n>=this.length)return undefined;return this[n];};}if(!Object.hasOwn){Object.hasOwn=function(o,k){return Object.prototype.hasOwnProperty.call(o,k);};}\n";
+            for (const f of ["pdf.js", "pdf.worker.js"]) {
+              const fp = path.join(pdfDir, f);
+              if (fs.existsSync(fp)) {
+                let c = fs.readFileSync(fp, "utf8");
+                c = c.replace(/pdf\.worker\.mjs/g, "pdf.worker.js").replace(/pdf\.mjs/g, "pdf.js");
+                fs.writeFileSync(fp, polyfill + c, "utf8");
+              }
+            }
+            const appBundle = "_android_build/www/js/app.bundle.min.js";
+            let ab = fs.readFileSync(appBundle, "utf8");
+            ab = ab.replace(/pdf\.worker\.mjs/g, "pdf.worker.js").replace(/pdf\.mjs/g, "pdf.js");
+            fs.writeFileSync(appBundle, ab, "utf8");
+
+            const idxPath = "_android_build/www/index.html";
+            let idx = fs.readFileSync(idxPath, "utf8");
+            idx = idx.replace("<head>", "<head>\n<script>" + polyfill + "</script>");
+            fs.writeFileSync(idxPath, idx, "utf8");
           '
 
       - name: Initialize Capacitor Android project

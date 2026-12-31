@@ -174,13 +174,74 @@
     syncState();
   }
 
+  function setupMobileNumericKeyboard() {
+    // Enforce numeric keypad on all tempo inputs
+    ["custom-tempo-input", "mini-tempo-input", "lyrics-tempo-label"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && el.getAttribute("inputmode") !== "numeric") {
+        el.setAttribute("inputmode", "numeric");
+      }
+    });
+
+    var isMobile = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+    if (!isMobile) return;
+
+    var searchContainer = document.getElementById("search-container");
+    var searchInput = document.getElementById("search-input");
+    if (!searchContainer || !searchInput || document.getElementById("search-kb-toggle")) return;
+
+    var mode = "numeric";
+    searchInput.setAttribute("inputmode", "numeric");
+
+    var kbBtn = document.createElement("button");
+    kbBtn.id = "search-kb-toggle";
+    kbBtn.type = "button";
+    kbBtn.title = "Ganti mode keyboard (Angka / Teks)";
+    kbBtn.setAttribute("aria-label", "Ganti mode keyboard");
+
+    function updateBtn() {
+      if (mode === "numeric") {
+        kbBtn.textContent = "ABC";
+        kbBtn.classList.remove("is-full-kb");
+      } else {
+        kbBtn.textContent = "123";
+        kbBtn.classList.add("is-full-kb");
+      }
+    }
+
+    kbBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      mode = mode === "numeric" ? "text" : "numeric";
+      searchInput.setAttribute("inputmode", mode);
+      updateBtn();
+      try {
+        searchInput.blur();
+        setTimeout(function () {
+          searchInput.focus();
+        }, 40);
+      } catch (err) {}
+    });
+
+    var clearBtn = document.getElementById("clear-search");
+    if (clearBtn && clearBtn.parentNode === searchContainer) {
+      searchContainer.insertBefore(kbBtn, clearBtn);
+    } else {
+      searchContainer.appendChild(kbBtn);
+    }
+    updateBtn();
+  }
+
   function boot() {
     setupMiniPlayerDockAndToggle();
+    setupMobileNumericKeyboard();
     if (installHook()) return;
     var attempts = 0;
     var iv = setInterval(function () {
       attempts += 1;
       setupMiniPlayerDockAndToggle();
+      setupMobileNumericKeyboard();
       if (installHook() || attempts > 80) {
         clearInterval(iv);
       }

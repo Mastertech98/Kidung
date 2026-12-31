@@ -45,35 +45,39 @@ jobs:
             fs.writeFileSync(p, s, "utf8");
           '
 
-          # Fix 2: Rename pdf.mjs & pdf.worker.mjs -> .js (Android 10 WebView rejects .mjs MIME type)
-          # and inject ES polyfills for older Android 10 WebView
+          # Fix 2: Replace pdfjs-dist v6 (ES2022+ ESM) with pdfjs-dist@3.11.174 legacy UMD
+          # which is 100% compatible with Android 10 WebView (Chrome 74-83)
+          mkdir -p _android_build/www/vendor/pdfjs-legacy
+          curl -fsSL "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js" -o _android_build/www/vendor/pdfjs-legacy/pdf.min.js
+          curl -fsSL "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.worker.min.js" -o _android_build/www/vendor/pdfjs-legacy/pdf.worker.min.js
+
           node -e '
             const fs = require("fs");
-            const path = require("path");
-            const pdfDir = "_android_build/www/vendor/pdfjs-6.5.438";
-            if (fs.existsSync(path.join(pdfDir, "pdf.mjs"))) {
-              fs.renameSync(path.join(pdfDir, "pdf.mjs"), path.join(pdfDir, "pdf.js"));
-            }
-            if (fs.existsSync(path.join(pdfDir, "pdf.worker.mjs"))) {
-              fs.renameSync(path.join(pdfDir, "pdf.worker.mjs"), path.join(pdfDir, "pdf.worker.js"));
-            }
-            const polyfill = "if(!Promise.withResolvers){Promise.withResolvers=function(){let r,j;const p=new Promise((a,b)=>{r=a;j=b;});return{promise:p,resolve:r,reject:j};};}if(!Array.prototype.at){Array.prototype.at=function(n){n=Math.trunc(n)||0;if(n<0)n+=this.length;if(n<0||n>=this.length)return undefined;return this[n];};}if(!Object.hasOwn){Object.hasOwn=function(o,k){return Object.prototype.hasOwnProperty.call(o,k);};}\n";
-            for (const f of ["pdf.js", "pdf.worker.js"]) {
-              const fp = path.join(pdfDir, f);
-              if (fs.existsSync(fp)) {
-                let c = fs.readFileSync(fp, "utf8");
-                c = c.replace(/pdf\.worker\.mjs/g, "pdf.worker.js").replace(/pdf\.mjs/g, "pdf.js");
-                fs.writeFileSync(fp, polyfill + c, "utf8");
-              }
-            }
+
+            // Patch app.bundle.min.js to use window.pdfjsLib (legacy UMD) and local worker
             const appBundle = "_android_build/www/js/app.bundle.min.js";
             let ab = fs.readFileSync(appBundle, "utf8");
-            ab = ab.replace(/pdf\.worker\.mjs/g, "pdf.worker.js").replace(/pdf\.mjs/g, "pdf.js");
+            ab = ab.replace(
+              /PDFJS_WORKER_SRC=new URL\("pdf\.worker\.mjs",PDFJS_BASE\)\.href/,
+              "PDFJS_WORKER_SRC=new URL(\"./vendor/pdfjs-legacy/pdf.worker.min.js\",document.baseURI).href"
+            );
+            ab = ab.replace(
+              /if\(e\.version!==PDFJS_VERSION\|\|!gysEnsurePdfjsWorkerSrc\(e\)\)/,
+              "if(!gysEnsurePdfjsWorkerSrc(e))"
+            );
+            ab = ab.replace(
+              /function gysLoadPdfjs\(\)\{return _gysPdfjsLoadPromise\|\|\(_gysPdfjsLoadPromise=import\(PDFJS_MODULE_URL\)/,
+              "function gysLoadPdfjs(){if(globalThis.pdfjsLib){gysEnsurePdfjsWorkerSrc(globalThis.pdfjsLib);return Promise.resolve(globalThis.pdfjsLib);}return _gysPdfjsLoadPromise||(_gysPdfjsLoadPromise=import(PDFJS_MODULE_URL)"
+            );
             fs.writeFileSync(appBundle, ab, "utf8");
 
+            // Load legacy UMD pdf.min.js synchronously in index.html before app scripts
             const idxPath = "_android_build/www/index.html";
             let idx = fs.readFileSync(idxPath, "utf8");
-            idx = idx.replace("<head>", "<head>\n<script>" + polyfill + "</script>");
+            idx = idx.replace(
+              "</head>",
+              "    <script src=\"./vendor/pdfjs-legacy/pdf.min.js\"></script>\n  </head>"
+            );
             fs.writeFileSync(idxPath, idx, "utf8");
           '
 

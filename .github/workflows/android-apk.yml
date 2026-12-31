@@ -73,6 +73,12 @@ jobs:
               /function gysLoadPdfjs\(\)\{return _gysPdfjsLoadPromise\|\|\(_gysPdfjsLoadPromise=import\(PDFJS_MODULE_URL\)/,
               "function gysLoadPdfjs(){var lib=globalThis.pdfjsLib||globalThis[\"pdfjs-dist/build/pdf\"];if(lib){globalThis.pdfjsLib=lib;gysEnsurePdfjsWorkerSrc(lib);return Promise.resolve(lib);}return _gysPdfjsLoadPromise||(_gysPdfjsLoadPromise=import(PDFJS_MODULE_URL)"
             );
+            // Speed up offline Android rendering: use lighter TimGM6mb.sf2 (6MB) and 22050Hz sample rate
+            ab = ab.replace(/GeneralUser-GS\.sf2/g, "TimGM6mb.sf2");
+            ab = ab.replace(
+              /E=m\.sampleRate\|\|Math\.min\(48e3,Math\.max\(22050,S\)\)/,
+              "E=m.sampleRate||22050"
+            );
             fs.writeFileSync(appBundle, ab, "utf8");
 
             // Unregister any old Service Worker from previous APK installs and load legacy PDF.js synchronously

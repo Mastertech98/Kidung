@@ -1,0 +1,3 @@
+{
+	"ignore": ["docs/web/**", "docs/js/app.bundle.min.js"]
+}

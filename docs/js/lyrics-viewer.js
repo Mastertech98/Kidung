@@ -1557,6 +1557,9 @@
 		var durCache = 0;
 		seek.addEventListener("input", () => {
 			seek.dataset.seekEditing = "1";
+			if (typeof MidiEngine !== "undefined" && typeof MidiEngine.getDuration === "function") {
+				durCache = MidiEngine.getDuration() || durCache;
+			}
 			if (!durCache) return;
 			var frac = parseInt(seek.value, 10) / 1000;
 			curLabel.textContent = _fmtTime(frac * durCache);
@@ -1574,6 +1577,14 @@
 		seek.addEventListener("pointerup", () => {
 			if (seek.dataset.seekEditing === "1") commitSeek();
 		});
+		seek.addEventListener("touchend", () => {
+			if (seek.dataset.seekEditing === "1") commitSeek();
+		}, { passive: true });
+		seek.addEventListener("pointercancel", () => {
+			if (seek.dataset.seekEditing === "1") commitSeek();
+		});
+		seek.addEventListener("pointerdown", (e) => e.stopPropagation());
+		seek.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
 		seek.addEventListener("keydown", (e) => e.stopPropagation());
 
 		transport.append(curLabel, seek, endLabel);

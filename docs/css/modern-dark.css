@@ -219,3 +219,41 @@ body.mini-player-user-hidden #mini-player-vis-toggle {
   background: rgba(148, 163, 184, 0.16);
   color: #e2e8f0;
 }
+
+/* Tap Tempo button inside MIDI tempo popovers */
+.gys-tap-tempo-wrap {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.gys-tap-tempo-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  background: rgba(59, 130, 246, 0.14);
+  color: #93c5fd;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 90ms ease, background 120ms ease;
+}
+
+.gys-tap-tempo-btn .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.gys-tap-tempo-btn:active,
+.gys-tap-tempo-btn.is-tapping {
+  transform: scale(0.97);
+  background: rgba(59, 130, 246, 0.32);
+  color: #ffffff;
+}

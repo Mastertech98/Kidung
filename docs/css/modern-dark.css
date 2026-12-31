@@ -116,3 +116,11 @@ body .mini-player-extras #mini-tempo-label {
   font-size: 12px !important;
   min-width: 28px !important;
 }
+
+/* Make lyrics mode seekbar easier to grab and drag on Android/tablet touchscreens */
+#lyrics-seek,
+.lyrics-main-seek {
+  touch-action: none !important;
+  min-height: 28px !important;
+  pointer-events: auto !important;
+}

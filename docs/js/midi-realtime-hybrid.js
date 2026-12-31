@@ -135,11 +135,52 @@
     return true;
   }
 
+  function setupMiniPlayerDockAndToggle() {
+    var mp = document.getElementById("mini-player");
+    if (!mp || document.getElementById("mini-player-vis-toggle")) return;
+
+    var btn = document.createElement("button");
+    btn.id = "mini-player-vis-toggle";
+    btn.type = "button";
+
+    function syncState() {
+      var isHiddenByApp = mp.classList.contains("is-hidden");
+      document.body.classList.toggle("has-active-mini-player", !isHiddenByApp);
+
+      var userHidden = document.body.classList.contains("mini-player-user-hidden");
+      btn.innerHTML = userHidden
+        ? '<span class="material-symbols-outlined" style="font-size:15px">music_note</span><span>Tampilkan Player</span>'
+        : '<span class="material-symbols-outlined" style="font-size:15px">expand_more</span><span>Sembunyikan</span>';
+
+      if (!isHiddenByApp && !userHidden) {
+        var h = mp.offsetHeight || 148;
+        document.documentElement.style.setProperty("--mini-player-actual-height", h + "px");
+      }
+    }
+
+    btn.addEventListener("click", function () {
+      document.body.classList.toggle("mini-player-user-hidden");
+      syncState();
+    });
+
+    document.body.appendChild(btn);
+
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(syncState).observe(mp);
+    }
+    if (typeof MutationObserver !== "undefined") {
+      new MutationObserver(syncState).observe(mp, { attributes: true, attributeFilter: ["class"] });
+    }
+    syncState();
+  }
+
   function boot() {
+    setupMiniPlayerDockAndToggle();
     if (installHook()) return;
     var attempts = 0;
     var iv = setInterval(function () {
       attempts += 1;
+      setupMiniPlayerDockAndToggle();
       if (installHook() || attempts > 80) {
         clearInterval(iv);
       }

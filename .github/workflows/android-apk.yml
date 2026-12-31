@@ -98,6 +98,22 @@ jobs:
           EOF
           npx cap add android
           sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 24/' android/variables.gradle
+
+          # Apply custom hymnal book app icon across Android mipmap densities
+          ICON_SRC="www/assets/logo/app-icon.png"
+          if [ -f "$ICON_SRC" ]; then
+            for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+              d="${pair%%:*}"
+              sz="${pair##*:}"
+              fg=$((sz * 2))
+              dir="android/app/src/main/res/mipmap-$d"
+              mkdir -p "$dir"
+              convert "$ICON_SRC" -resize "${sz}x${sz}" "$dir/ic_launcher.png"
+              convert "$ICON_SRC" -resize "${sz}x${sz}" "$dir/ic_launcher_round.png"
+              convert "$ICON_SRC" -resize "${fg}x${fg}" "$dir/ic_launcher_foreground.png"
+            done
+          fi
+
           npx cap sync android
 
       - name: Build Debug APK

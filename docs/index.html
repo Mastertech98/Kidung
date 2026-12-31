@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
@@ -12,7 +12,7 @@
       name="description"
       content="Aplikasi pencarian kidung rohani dengan lirik dan chord."
     />
-    <meta name="theme-color" content="#8d6e3f" />
+    <meta name="theme-color" content="#12110e" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta
@@ -97,23 +97,34 @@
     </script>
   </head>
   <body>
+    <script>
+      // Default to Dark Mode on first visit while preserving user toggle preference.
+      (function () {
+        try {
+          var pref = localStorage.getItem("dark-theme");
+          if (pref === null) {
+            localStorage.setItem("dark-theme", "true");
+            pref = "true";
+          }
+          if (pref === "true") {
+            document.body.classList.add("dark-theme");
+          }
+        } catch (e) {
+          document.body.classList.add("dark-theme");
+        }
+      })();
+    </script>
     <!-- Loading screen: tampil sampai elemen utama (font/icon + daftar
          pujian) selesai dimuat. MIDI tidak ditunggu — ia punya loading
          bar sendiri. -->
     <div id="app-loading-screen" aria-hidden="true">
       <div class="app-loading-inner">
-        <picture>
-          <source
-            media="(prefers-color-scheme: dark)"
-            srcset="./assets/logo/tjc_logo_indonesia_white.png"
-          />
-          <img
-            class="app-loading-logo"
-            src="./assets/logo/tjc_logo_indonesia_color.png"
-            alt="Gereja Yesus Sejati"
-            draggable="false"
-          />
-        </picture>
+        <img
+          class="app-loading-logo"
+          src="./assets/logo/tjc_logo_indonesia_white.png"
+          alt="Gereja Yesus Sejati"
+          draggable="false"
+        />
         <div class="app-loading-bar" role="progressbar" aria-label="Memuat">
           <div class="app-loading-bar-fill"></div>
         </div>
@@ -127,7 +138,7 @@
           display: flex;
           align-items: center;
           justify-content: center;
-          background: #faf8f4;
+          background: #12110e;
           transition: opacity 0.45s ease, visibility 0.45s ease;
         }
         #app-loading-screen.is-done {
@@ -151,14 +162,14 @@
           width: 168px;
           height: 5px;
           border-radius: 999px;
-          background: rgba(141, 110, 63, 0.18);
+          background: rgba(201, 162, 39, 0.22);
           overflow: hidden;
         }
         .app-loading-bar-fill {
           height: 100%;
           width: 0%;
           border-radius: 999px;
-          background: #8d6e3f;
+          background: #c9a227;
           transition: width 0.35s ease;
         }
         .app-loading-label {
@@ -166,22 +177,20 @@
             sans-serif;
           font-size: 0.8rem;
           letter-spacing: 0.06em;
-          color: rgba(60, 50, 40, 0.55);
+          color: rgba(235, 225, 210, 0.55);
           font-variant-numeric: tabular-nums;
         }
-        @media (prefers-color-scheme: dark) {
-          #app-loading-screen {
-            background: #1a1714;
-          }
-          .app-loading-bar {
-            background: rgba(201, 162, 39, 0.22);
-          }
-          .app-loading-bar-fill {
-            background: #c9a227;
-          }
-          .app-loading-label {
-            color: rgba(235, 225, 210, 0.55);
-          }
+        body:not(.dark-theme) #app-loading-screen {
+          background: #faf8f4;
+        }
+        body:not(.dark-theme) .app-loading-bar {
+          background: rgba(141, 110, 63, 0.18);
+        }
+        body:not(.dark-theme) .app-loading-bar-fill {
+          background: #8d6e3f;
+        }
+        body:not(.dark-theme) .app-loading-label {
+          color: rgba(60, 50, 40, 0.55);
         }
       </style>
     </div>

@@ -1,0 +1,76 @@
+name: Build Android APK (Offline)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - 'docs/**'
+      - '.github/workflows/android-apk.yml'
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Prepare offline web bundle
+        run: |
+          mkdir -p _android_build/www
+          cp -r docs/. _android_build/www/
+          mkdir -p _android_build/www/js/vendor
+          curl -fsSL "https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/externals/libfluidsynth-2.4.6.js" -o _android_build/www/js/vendor/libfluidsynth-2.4.6.js
+          curl -fsSL "https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/dist/js-synthesizer.min.js" -o _android_build/www/js/vendor/js-synthesizer.min.js
+          node -e '
+            const fs = require("fs");
+            const p = "_android_build/www/js/midi-render-worker.min.js";
+            let s = fs.readFileSync(p, "utf8");
+            s = s.replace("https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/externals/libfluidsynth-2.4.6.js", "./vendor/libfluidsynth-2.4.6.js");
+            s = s.replace("https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/dist/js-synthesizer.min.js", "./vendor/js-synthesizer.min.js");
+            fs.writeFileSync(p, s, "utf8");
+          '
+
+      - name: Initialize Capacitor Android project
+        working-directory: _android_build
+        run: |
+          npm init -y
+          npm install @capacitor/core@^6.1.2 @capacitor/cli@^6.1.2 @capacitor/android@^6.1.2
+          cat > capacitor.config.json << 'EOF'
+          {
+            "appId": "com.mastertech98.kidung",
+            "appName": "Kidung Rohani",
+            "webDir": "www",
+            "server": {
+              "androidScheme": "https"
+            }
+          }
+          EOF
+          npx cap add android
+          sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 24/' android/variables.gradle
+          npx cap sync android
+
+      - name: Build Debug APK
+        working-directory: _android_build/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kidung-Rohani-Offline-APK
+          path: _android_build/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30

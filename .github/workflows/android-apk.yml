@@ -102,6 +102,7 @@ jobs:
           # Apply custom hymnal book app icon across Android mipmap densities
           ICON_SRC="www/assets/logo/app-icon.png"
           if [ -f "$ICON_SRC" ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
             for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
               d="${pair%%:*}"
               sz="${pair##*:}"

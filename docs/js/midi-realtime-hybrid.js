@@ -1,6 +1,6 @@
 /**
- * Hybrid Real-time Transpose (Always-On)
- * - 0ms live pitch-shift bridge while audio is playing
+ * Hybrid Transpose (Tempo-Preserving, Always-On)
+ * - Never alters playback tempo (no audio buffer stretching/detune)
  * - 180ms debounce for rapid key changes before clean FluidSynth render
  * - Background pre-render for neighbor keys (-3 to +3 semitones)
  */
@@ -63,26 +63,16 @@
       if (!url) return;
 
       var inst = MidiEngine.getInstrument();
-      var rendered = MidiEngine.getRenderedTranspose();
 
-      // 1. Instant cache hit
+      // 1. Instant cache hit (exact tempo, clean FluidSynth audio)
       if (MidiEngine.hasPreloaded(url, targetTranspose, inst)) {
         if (debounceTimer) { clearTimeout(debounceTimer); debounceTimer = null; }
-        try { MidiEngine.applyDetuneOffset(0); } catch (e) {}
         var res = await originalSwapTranspose.call(this, targetTranspose);
         scheduleNeighborPreload(url, targetTranspose, inst);
         return res;
       }
 
-      // 2. Immediate 0ms audible pitch shift while playing
-      var delta = targetTranspose - rendered;
-      if (MidiEngine.isPlaying()) {
-        try {
-          MidiEngine.applyDetuneOffset(delta);
-        } catch (e) {}
-      }
-
-      // 3. Debounce rapid clicks before triggering clean FluidSynth render
+      // 2. Debounce rapid clicks before triggering FluidSynth render (preserves exact tempo)
       if (debounceTimer) clearTimeout(debounceTimer);
       var self = this;
       return new Promise(function (resolve) {
@@ -90,7 +80,6 @@
           debounceTimer = null;
           try {
             await originalSwapTranspose.call(self, targetTranspose);
-            try { MidiEngine.applyDetuneOffset(0); } catch (e) {}
             scheduleNeighborPreload(url, targetTranspose, inst);
           } catch (err) {}
           resolve();

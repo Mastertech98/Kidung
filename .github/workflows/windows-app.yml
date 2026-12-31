@@ -32,6 +32,10 @@ jobs:
           Invoke-WebRequest -Uri "https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/externals/libfluidsynth-2.4.6.js" -OutFile "_win_build/www/js/vendor/libfluidsynth-2.4.6.js"
           Invoke-WebRequest -Uri "https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/dist/js-synthesizer.min.js" -OutFile "_win_build/www/js/vendor/js-synthesizer.min.js"
 
+          New-Item -ItemType Directory -Force -Path _win_build/www/vendor/pdfjs-legacy | Out-Null
+          Invoke-WebRequest -Uri "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js" -OutFile "_win_build/www/vendor/pdfjs-legacy/pdf.min.js"
+          Invoke-WebRequest -Uri "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.worker.min.js" -OutFile "_win_build/www/vendor/pdfjs-legacy/pdf.worker.min.js"
+
           node -e '
             const fs = require("fs");
             const p = "_win_build/www/js/midi-render-worker.min.js";
@@ -39,6 +43,32 @@ jobs:
             s = s.replace("https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/externals/libfluidsynth-2.4.6.js", "./vendor/libfluidsynth-2.4.6.js");
             s = s.replace("https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/dist/js-synthesizer.min.js", "./vendor/js-synthesizer.min.js");
             fs.writeFileSync(p, s, "utf8");
+
+            const appBundle = "_win_build/www/js/app.bundle.min.js";
+            let ab = fs.readFileSync(appBundle, "utf8");
+            ab = ab.replace(
+              /PDFJS_WORKER_SRC=new URL\("pdf\.worker\.mjs",PDFJS_BASE\)\.href/,
+              "PDFJS_WORKER_SRC=new URL(\"./vendor/pdfjs-legacy/pdf.worker.min.js\",document.baseURI).href"
+            );
+            ab = ab.replace(
+              /if\(t\?\.version!==PDFJS_VERSION\|\|typeof t\.getDocument!="function"\)return!1;/,
+              "if(!t||typeof t.getDocument!=\"function\")return!1;"
+            );
+            ab = ab.replace(
+              /if\(e\.version!==PDFJS_VERSION\|\|!gysEnsurePdfjsWorkerSrc\(e\)\)/,
+              "if(!gysEnsurePdfjsWorkerSrc(e))"
+            );
+            ab = ab.replace(
+              /function gysLoadPdfjs\(\)\{return _gysPdfjsLoadPromise\|\|\(_gysPdfjsLoadPromise=import\(PDFJS_MODULE_URL\)/,
+              "function gysLoadPdfjs(){var lib=globalThis.pdfjsLib||globalThis[\"pdfjs-dist/build/pdf\"];if(lib){globalThis.pdfjsLib=lib;gysEnsurePdfjsWorkerSrc(lib);return Promise.resolve(lib);}return _gysPdfjsLoadPromise||(_gysPdfjsLoadPromise=import(PDFJS_MODULE_URL)"
+            );
+            fs.writeFileSync(appBundle, ab, "utf8");
+
+            const pdfInit = "<script src=\"./vendor/pdfjs-legacy/pdf.min.js\"></script>\n    <script>window.pdfjsLib=window.pdfjsLib||window[\"pdfjs-dist/build/pdf\"];</script>";
+            const idxPath = "_win_build/www/index.html";
+            let idx = fs.readFileSync(idxPath, "utf8");
+            idx = idx.replace("</head>", "    " + pdfInit + "\n  </head>");
+            fs.writeFileSync(idxPath, idx, "utf8");
           '
 
       - name: Create Electron main process and package
@@ -96,8 +126,35 @@ jobs:
                   res.writeHead(404);
                   return res.end("Not found");
                 }
+                const stat = fs.statSync(full);
                 const ext = path.extname(full).toLowerCase();
-                res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream" });
+                const contentType = MIME[ext] || "application/octet-stream";
+                const range = req.headers.range;
+
+                if (range) {
+                  const parts = range.replace(/bytes=/, "").split("-");
+                  const start = parseInt(parts[0], 10);
+                  const end = parts[1] ? parseInt(parts[1], 10) : stat.size - 1;
+                  if (isNaN(start) || start < 0 || end >= stat.size || start > end) {
+                    res.writeHead(416, { "Content-Range": `bytes */${stat.size}` });
+                    return res.end();
+                  }
+                  res.writeHead(206, {
+                    "Content-Range": `bytes ${start}-${end}/${stat.size}`,
+                    "Accept-Ranges": "bytes",
+                    "Content-Length": end - start + 1,
+                    "Content-Type": contentType
+                  });
+                  if (req.method === "HEAD") return res.end();
+                  return fs.createReadStream(full, { start, end }).pipe(res);
+                }
+
+                res.writeHead(200, {
+                  "Content-Length": stat.size,
+                  "Accept-Ranges": "bytes",
+                  "Content-Type": contentType
+                });
+                if (req.method === "HEAD") return res.end();
                 fs.createReadStream(full).pipe(res);
               });
               server.listen(0, "127.0.0.1", () => {

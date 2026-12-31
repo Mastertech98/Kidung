@@ -233,15 +233,99 @@
     updateBtn();
   }
 
+  function setupTapTempoButtons() {
+    var popovers = [
+      document.getElementById("custom-tempo-popover"),
+      document.getElementById("mini-tempo-popover")
+    ];
+
+    var taps = [];
+    var resetTimer = null;
+
+    function handleTap(btn) {
+      var now = performance.now();
+      if (taps.length > 0 && now - taps[taps.length - 1] > 2000) {
+        taps = [];
+      }
+      taps.push(now);
+      if (taps.length > 6) {
+        taps.shift();
+      }
+
+      btn.classList.remove("is-tapping");
+      void btn.offsetWidth;
+      btn.classList.add("is-tapping");
+
+      if (taps.length >= 2) {
+        var total = 0;
+        for (var i = 1; i < taps.length; i++) {
+          total += taps[i] - taps[i - 1];
+        }
+        var avgMs = total / (taps.length - 1);
+        var bpm = Math.max(30, Math.min(220, Math.round(60000 / avgMs)));
+        if (typeof window.setMidiTempoBpm === "function") {
+          window.setMidiTempoBpm(bpm);
+        } else if (typeof MidiEngine !== "undefined" && typeof MidiEngine.setTempoBpm === "function") {
+          MidiEngine.setTempoBpm(bpm);
+        }
+        btn.innerHTML = '<span class="material-symbols-outlined">touch_app</span><span>Tap Beat · ' + bpm + ' BPM</span>';
+      } else {
+        btn.innerHTML = '<span class="material-symbols-outlined">touch_app</span><span>Tap Beat...</span>';
+      }
+
+      if (resetTimer) clearTimeout(resetTimer);
+      resetTimer = setTimeout(function () {
+        taps = [];
+        popovers.forEach(function (p) {
+          var b = p && p.querySelector(".gys-tap-tempo-btn");
+          if (b) b.innerHTML = '<span class="material-symbols-outlined">touch_app</span><span>Tap Tempo (Beat)</span>';
+        });
+      }, 2200);
+    }
+
+    popovers.forEach(function (pop) {
+      if (!pop || pop.querySelector(".gys-tap-tempo-btn")) return;
+
+      var wrap = document.createElement("div");
+      wrap.className = "gys-tap-tempo-wrap";
+
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "gys-tap-tempo-btn";
+      btn.innerHTML = '<span class="material-symbols-outlined">touch_app</span><span>Tap Tempo (Beat)</span>';
+      btn.title = "Ketuk berulang kali sesuai ketukan lagu untuk mengatur BPM";
+
+      var lastPointerAt = 0;
+      btn.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        lastPointerAt = Date.now();
+        handleTap(btn);
+      });
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (Date.now() - lastPointerAt > 350) {
+          handleTap(btn);
+        }
+      });
+
+      wrap.appendChild(btn);
+      pop.appendChild(wrap);
+    });
+  }
+
   function boot() {
     setupMiniPlayerDockAndToggle();
     setupMobileNumericKeyboard();
+    setupTapTempoButtons();
     if (installHook()) return;
     var attempts = 0;
     var iv = setInterval(function () {
       attempts += 1;
       setupMiniPlayerDockAndToggle();
       setupMobileNumericKeyboard();
+      setupTapTempoButtons();
       if (installHook() || attempts > 80) {
         clearInterval(iv);
       }

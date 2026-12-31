@@ -198,3 +198,24 @@ body.viewer-active #mini-player-vis-toggle {
 body.mini-player-user-hidden #mini-player-vis-toggle {
   bottom: calc(var(--bottom-nav-height, 72px) + var(--safe-area-bottom, 0px) + 10px);
 }
+
+/* Mobile search keyboard mode toggle (123 / ABC) */
+#search-kb-toggle {
+  flex-shrink: 0;
+  height: 28px;
+  min-width: 38px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+
+#search-kb-toggle.is-full-kb {
+  background: rgba(148, 163, 184, 0.16);
+  color: #e2e8f0;
+}

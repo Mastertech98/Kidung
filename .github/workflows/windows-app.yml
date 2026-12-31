@@ -1,0 +1,143 @@
+name: Build Windows App (Full Offline)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - 'docs/**'
+      - '.github/workflows/windows-app.yml'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Prepare offline Electron bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path _win_build/www | Out-Null
+          Copy-Item -Recurse -Force docs/* _win_build/www/
+          Remove-Item -Force -ErrorAction SilentlyContinue _win_build/www/sw.js, _win_build/www/sw.min.js
+
+          New-Item -ItemType Directory -Force -Path _win_build/www/js/vendor | Out-Null
+          Invoke-WebRequest -Uri "https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/externals/libfluidsynth-2.4.6.js" -OutFile "_win_build/www/js/vendor/libfluidsynth-2.4.6.js"
+          Invoke-WebRequest -Uri "https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/dist/js-synthesizer.min.js" -OutFile "_win_build/www/js/vendor/js-synthesizer.min.js"
+
+          node -e '
+            const fs = require("fs");
+            const p = "_win_build/www/js/midi-render-worker.min.js";
+            let s = fs.readFileSync(p, "utf8");
+            s = s.replace("https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/externals/libfluidsynth-2.4.6.js", "./vendor/libfluidsynth-2.4.6.js");
+            s = s.replace("https://cdn.jsdelivr.net/npm/js-synthesizer@1.11.0/dist/js-synthesizer.min.js", "./vendor/js-synthesizer.min.js");
+            fs.writeFileSync(p, s, "utf8");
+          '
+
+      - name: Create Electron main process and package
+        shell: pwsh
+        working-directory: _win_build
+        run: |
+          @'
+          {
+            "name": "kidung-rohani-windows",
+            "version": "1.0.0",
+            "description": "Kidung Rohani Digital (Full Offline)",
+            "main": "main.js",
+            "scripts": {
+              "start": "electron ."
+            },
+            "devDependencies": {
+              "electron": "^33.2.1",
+              "@electron/packager": "^18.3.6"
+            }
+          }
+          '@ | Set-Content -Path package.json -Encoding utf8
+
+          @'
+          const { app, BrowserWindow } = require("electron");
+          const http = require("http");
+          const fs = require("fs");
+          const path = require("path");
+
+          const WWW_DIR = path.join(__dirname, "www");
+          const MIME = {
+            ".html": "text/html; charset=utf-8",
+            ".js": "application/javascript; charset=utf-8",
+            ".mjs": "application/javascript; charset=utf-8",
+            ".css": "text/css; charset=utf-8",
+            ".json": "application/json; charset=utf-8",
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".svg": "image/svg+xml",
+            ".woff2": "font/woff2",
+            ".ttf": "font/ttf",
+            ".otf": "font/otf",
+            ".pdf": "application/pdf",
+            ".mid": "audio/midi",
+            ".sf2": "application/octet-stream"
+          };
+
+          let server;
+          function startLocalServer() {
+            return new Promise((resolve) => {
+              server = http.createServer((req, res) => {
+                const urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
+                const rel = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
+                const full = path.normalize(path.join(WWW_DIR, rel));
+                if (!full.startsWith(WWW_DIR) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+                  res.writeHead(404);
+                  return res.end("Not found");
+                }
+                const ext = path.extname(full).toLowerCase();
+                res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream" });
+                fs.createReadStream(full).pipe(res);
+              });
+              server.listen(0, "127.0.0.1", () => {
+                resolve(server.address().port);
+              });
+            });
+          }
+
+          app.whenReady().then(async () => {
+            const port = await startLocalServer();
+            const win = new BrowserWindow({
+              width: 1200,
+              height: 820,
+              minWidth: 420,
+              minHeight: 600,
+              title: "Kidung Rohani Digital",
+              icon: path.join(WWW_DIR, "assets/logo/app-icon.png"),
+              autoHideMenuBar: true,
+              backgroundColor: "#0f1115",
+              webPreferences: {
+                contextIsolation: true,
+                nodeIntegration: false
+              }
+            });
+            win.loadURL(`http://127.0.0.1:${port}/`);
+          });
+
+          app.on("window-all-closed", () => {
+            if (server) server.close();
+            app.quit();
+          });
+          '@ | Set-Content -Path main.js -Encoding utf8
+
+          npm install
+          npx @electron/packager . "KidungRohani" --platform=win32 --arch=x64 --out=dist --overwrite --ignore="^/dist$"
+          Compress-Archive -Path "dist/KidungRohani-win32-x64/*" -DestinationPath "KidungRohani-Windows-Offline.zip" -Force
+
+      - name: Upload Windows App Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kidung-Rohani-Windows-Offline
+          path: _win_build/KidungRohani-Windows-Offline.zip
+          retention-days: 30

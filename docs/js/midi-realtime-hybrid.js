@@ -5,10 +5,8 @@
  *    - Unified debounce (80ms cached / 200ms uncached) + sequence guard (prevents multi-tap revert)
  *    - Background pre-render for neighbor keys (-3 to +3 semitones)
  * 2. Tempo:
- *    - Debounces rapid BPM changes while keeping current audio playing smoothly
- *    - Mathematically syncs playback position using exact tempoRate ratio:
- *      newTime = oldTime * (oldTempoRate / newTempoRate)
- *      (avoids skew from fixed reverb tail appended by FluidSynth worker)
+ *    - Debounces rapid BPM changes (220ms) while keeping current audio playing smoothly
+ *    - Exact tempo-rate scaling happens inside MidiEngine's he() before crossfade
  */
 (function () {
   "use strict";
@@ -25,9 +23,6 @@
   var swapSeq = 0;
 
   var tempoTimer = null;
-  var tempoPollTimer = null;
-  var tempoPending = false;
-  var tempoBaseRate = 0;
   var latestTempoBpm = null;
   var tempoSeq = 0;
 
@@ -68,9 +63,6 @@
         if (debounceTimer) { clearTimeout(debounceTimer); debounceTimer = null; }
         if (preloadTimer) { clearTimeout(preloadTimer); preloadTimer = null; }
         if (tempoTimer) { clearTimeout(tempoTimer); tempoTimer = null; }
-        if (tempoPollTimer) { clearInterval(tempoPollTimer); tempoPollTimer = null; }
-        tempoPending = false;
-        tempoBaseRate = 0;
         latestTargetTranspose = null;
         swapSeq += 1;
         tempoSeq += 1;
@@ -89,11 +81,6 @@
           return originalSetTempoBpm.apply(this, arguments);
         }
 
-        if (!tempoPending) {
-          tempoBaseRate = MidiEngine.getTempoRate();
-          tempoPending = true;
-        }
-
         latestTempoBpm = bpm;
         var myTempoSeq = ++tempoSeq;
 
@@ -101,45 +88,11 @@
         var ret = originalSetTempoBpm.call(this, bpm, { skipApply: true });
 
         if (tempoTimer) clearTimeout(tempoTimer);
-        if (tempoPollTimer) { clearInterval(tempoPollTimer); tempoPollTimer = null; }
-
         var self = this;
         tempoTimer = setTimeout(function () {
           tempoTimer = null;
           if (myTempoSeq !== tempoSeq) return;
-
-          var oldRate = tempoBaseRate;
-
           originalSetTempoBpm.call(self, latestTempoBpm, { skipApply: false });
-
-          var startedAt = Date.now();
-          tempoPollTimer = setInterval(function () {
-            if (myTempoSeq !== tempoSeq) {
-              clearInterval(tempoPollTimer);
-              tempoPollTimer = null;
-              return;
-            }
-            if (!MidiEngine.isLoading() || Date.now() - startedAt > 15000) {
-              clearInterval(tempoPollTimer);
-              tempoPollTimer = null;
-              tempoPending = false;
-              tempoBaseRate = 0;
-
-              if (myTempoSeq !== tempoSeq) return;
-
-              var newDur = MidiEngine.getDuration();
-              var newRate = MidiEngine.getTempoRate();
-              var ratio = (oldRate > 0 && newRate > 0) ? (oldRate / newRate) : 1;
-
-              if (Math.abs(ratio - 1) > 0.002 && newDur > 0) {
-                var curTime = MidiEngine.getTime();
-                var syncedTime = Math.max(0, Math.min(curTime * ratio, Math.max(0, newDur - 0.1)));
-                try {
-                  MidiEngine.seek(syncedTime);
-                } catch (e) {}
-              }
-            }
-          }, 25);
         }, TEMPO_DEBOUNCE_MS);
 
         return ret;

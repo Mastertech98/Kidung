@@ -1,70 +1,118 @@
-/* Modern Simple Dark Theme (Neutral Slate + Blue Accent, No Brown/Sepia) */
+/* Simple, Clean Modern Dark Theme (Minimal Neutral Slate + Soft Blue Accent) */
 :root,
 body.dark-theme {
   --source-gold: #3b82f6;
   --accent: #3b82f6;
 
   --scheme-dark-surface: #0f1115;
-  --scheme-dark-surface-container: #171a21;
-  --scheme-dark-surface-container-high: #20242d;
+  --scheme-dark-surface-container: #161920;
+  --scheme-dark-surface-container-high: #1e222b;
   --scheme-dark-on-surface: #f1f5f9;
   --scheme-dark-on-surface-variant: #94a3b8;
   --scheme-dark-outline: #64748b;
-  --scheme-dark-outline-variant: #2a303c;
+  --scheme-dark-outline-variant: #262b36;
 }
 
 body.dark-theme {
   color-scheme: dark;
   --md-sys-color-primary: #60a5fa;
   --md-sys-color-on-primary: #0b1120;
-  --md-sys-color-primary-container: rgba(59, 130, 246, 0.18);
-  --md-sys-color-on-primary-container: #dbeafe;
+  --md-sys-color-primary-container: rgba(59, 130, 246, 0.14);
+  --md-sys-color-on-primary-container: #e2e8f0;
   --md-sys-color-secondary: #60a5fa;
   --md-sys-color-tertiary: #60a5fa;
 
   --md-sys-color-surface: #0f1115;
-  --md-sys-color-surface-container: #171a21;
-  --md-sys-color-surface-container-high: #20242d;
-  --md-sys-color-surface-container-highest: #282d38;
+  --md-sys-color-surface-container: #161920;
+  --md-sys-color-surface-container-high: #1e222b;
+  --md-sys-color-surface-container-highest: #252a35;
   --md-sys-color-on-surface: #f1f5f9;
   --md-sys-color-on-surface-variant: #94a3b8;
   --md-sys-color-outline: #64748b;
-  --md-sys-color-outline-variant: #2a303c;
+  --md-sys-color-outline-variant: #262b36;
 
   --app-shell-background: #0f1115;
-  --app-header-background: rgba(15, 17, 21, 0.9);
-  --app-header-border: rgba(148, 163, 184, 0.14);
+  --app-header-background: #12151c;
+  --app-header-border: rgba(148, 163, 184, 0.12);
 
   --viewer-shell-background: #0f1115;
-  --viewer-chrome-surface: #151820;
-  --viewer-chrome-border: rgba(148, 163, 184, 0.14);
-  --viewer-panel-surface: #171a21;
-  --viewer-panel-border: rgba(148, 163, 184, 0.18);
-  --viewer-panel-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+  --viewer-chrome-surface: #14171f;
+  --viewer-chrome-border: rgba(148, 163, 184, 0.12);
+  --viewer-panel-surface: #161920;
+  --viewer-panel-border: rgba(148, 163, 184, 0.14);
+  --viewer-panel-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
   --viewer-title-accent: #f1f5f9;
 
-  --search-surface: #171a21;
-  --search-surface-focus: #1d212b;
-  --search-border: rgba(148, 163, 184, 0.16);
-  --panel-surface: #171a21;
-  --panel-surface-strong: #20242d;
-  --panel-border: rgba(148, 163, 184, 0.14);
-  --nav-surface: rgba(23, 26, 33, 0.94);
+  --search-surface: #161920;
+  --search-surface-focus: #1e222b;
+  --search-border: rgba(148, 163, 184, 0.14);
+  --panel-surface: #161920;
+  --panel-surface-strong: #1e222b;
+  --panel-border: rgba(148, 163, 184, 0.12);
+  --nav-surface: #14171f;
 }
 
-/* Always show transpose semitone number on mobile/Android mini-player */
+/* Simplify card & tile surfaces */
+body.dark-theme .song-item,
+body.dark-theme .number-tile {
+  background: var(--md-sys-color-surface-container) !important;
+  border-color: var(--md-sys-color-outline-variant) !important;
+}
+
+/* Compact tempo button & key button so transpose number has plenty of room on mobile/Android */
+body .mini-player-extras {
+  gap: 4px !important;
+}
+
+body .mini-player-extras .mini-transpose-controls {
+  flex-shrink: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  overflow: visible !important;
+}
+
 body .mini-player-extras .mini-transpose-value {
   display: inline-flex !important;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--md-sys-color-on-surface);
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  width: auto !important;
+  min-width: 24px !important;
+  padding: 0 4px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums !important;
+  color: #f1f5f9 !important;
+  background: rgba(59, 130, 246, 0.18) !important;
+  border-radius: 6px !important;
+  line-height: 20px !important;
 }
 
-/* Ensure header/footer transpose indicator stays readable */
-.transpose-indicator {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+body .mini-player-extras .mini-key-btn {
+  min-width: 24px !important;
+  padding: 0 4px !important;
+  font-size: 11px !important;
+}
+
+body .mini-player-extras .mini-tempo-toggle-btn {
+  min-width: 38px !important;
+  padding: 0 4px !important;
+  font-size: 11px !important;
+}
+
+body .mini-player-extras .mini-tempo-label,
+body .mini-player-extras #mini-tempo-label {
+  font-size: 11px !important;
+}
+
+/* Keep PDF viewer transpose indicator clear and visible */
+.transpose-controls .transpose-indicator {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-variant-numeric: tabular-nums !important;
+  font-weight: 700 !important;
+  font-size: 12px !important;
+  min-width: 28px !important;
 }
